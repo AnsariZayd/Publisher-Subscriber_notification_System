@@ -1,55 +1,41 @@
-# Publisher Subscriber Notification System
+# Topic subscriptions with Flask
 
-This is a simple implementation of a publisher-subscriber notification system using Flask.
+Which subscribers would receive a notification about a topic? This small REST API lets you register subscribers, inspect the registry and preview a topic’s recipient list.
 
-## API Endpoints
+## How it works
 
-1. **Subscribe to a Topic**
-   - **URL**: `/subscribe`
-   - **Method**: POST
-   - **Body**:
-     ```json
-     {
-       "topicId": "topic1",
-       "subscriberId": "sub1"
-     }
-     ```
+[main.py](main.py) maps each topic ID to a Python set of subscriber IDs. Subscribing the same ID twice leaves one entry. The notification endpoint returns the matching IDs to the caller. It does not deliver messages to other services.
 
-2. **Notify Subscribers of a Topic**
-   - **URL**: `/notify`
-   - **Method**: POST
-   - **Body**:
-     ```json
-     {
-       "topicId": "topic1"
-     }
-     ```
+## Run locally
 
-3. **Unsubscribe from a Topic**
-   - **URL**: `/unsubscribe`
-   - **Method**: POST
-   - **Body**:
-     ```json
-     {
-       "topicId": "topic1",
-       "subscriberId": "sub1"
-     }
-     ```
+From the repository root, create a Python 3 virtual environment and activate it. On Windows use `.\.venv\Scripts\Activate.ps1` in PowerShell. On macOS or Linux use `source .venv/bin/activate`.
 
-4. **Get Subscriptions**
-   - **URL**: `/subscriptions`
-   - **Method**: GET
+```sh
+python -m venv .venv
+# Activate the environment here
+python -m pip install Flask
+python -m flask --app main run
+```
 
-## Postman Collection
+The local base URL is `http://127.0.0.1:5000`. Use JSON with the `Content-Type: application/json` header for POST requests.
 
-Import the following JSON configuration into Postman to test the APIs.
+## Try a subscription
 
-[Postman Collection]([link-to-postman-collection](https://api.postman.com/collections/34666427-1edb9203-55c1-4828-bbe8-37ed9f0023e0?access_key=PMAT-01J05R66J6VKRCAG1JKBW3MCEB))
+| Method | Path | JSON body | Expected result |
+| --- | --- | --- | --- |
+| POST | `/subscribe` | `{"topicId":"reports","subscriberId":"alice"}` | 200, subscription recorded |
+| GET | `/subscriptions` | None | 200, registry includes `reports` |
+| POST | `/notify` | `{"topicId":"reports"}` | 200, `subscribers` includes `alice` |
+| POST | `/unsubscribe` | `{"topicId":"reports","subscriberId":"alice"}` | 200, subscriber removed |
 
-## Running Locally
+You can import the [Postman collection](Publisher%20Subscriber%20Notification%20System.postman_collection.json). Check the HTTP methods against this table before sending. The saved collection uses GET for all four requests.
 
-1. Clone the repository.
-2. Install dependencies:
-   ```bash
-   pip install flask
+## Test the edge cases
 
+1. Subscribe Alice twice. The recipient list should contain her ID once.
+2. Send a notification for a topic that has never existed. Expect HTTP 404.
+3. Remove the last subscriber and query the topic again. The topic remains with an empty list. A second unsubscribe returns 404.
+
+## Limits
+
+State is local to one process and disappears on restart. Set iteration order can vary. This example has no durable queue, authentication or request schema validation. Use it locally with sample IDs.
